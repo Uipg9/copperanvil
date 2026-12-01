@@ -17,6 +17,7 @@ public class Copperanvil implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		ModConfig.initialize();
 		ModBlocks.initialize();
 	}
 

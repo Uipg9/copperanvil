@@ -13,6 +13,10 @@ Fabric mod for Minecraft 26.3 (Java 25, Mojang names). Requires Fabric API only.
 Vanilla anvil shape with copper: top row 3 blocks of copper, middle 1 copper ingot, bottom row
 3 copper ingots. Found in the Functional Blocks creative tab after the vanilla anvils.
 
+## Shopkeeper
+
+If Shopkeeper is installed, the Copper Anvil (500) appears in the Underground tier. Turn off with `config/copperanvil.json` -> `"addToShop": false`.
+
 ## Development
 
 Build and test: `.\gradlew.bat build`. Full check (build, unit tests, in-game client gametest):

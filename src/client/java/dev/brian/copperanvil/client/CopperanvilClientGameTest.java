@@ -1,8 +1,11 @@
 package dev.brian.copperanvil.client;
 
+import dev.brian.copperanvil.CopperAnvilBlock;
 import dev.brian.copperanvil.Copperanvil;
 import dev.brian.copperanvil.ModBlocks;
+import dev.brian.copperanvil.WearPolicy;
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -11,11 +14,15 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.AnvilBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -26,6 +33,8 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class CopperanvilClientGameTest implements FabricClientGameTest {
 	private static final BlockPos ANVIL_POS = new BlockPos(3, 101, 6);
+	private static final BlockPos FALL_LANDING = new BlockPos(6, 101, 1);
+	private static final BlockPos LOOP_POS = new BlockPos(1, 101, 1);
 
 	private static void expect(boolean ok, String message) {
 		if (!ok) {
@@ -98,6 +107,81 @@ public class CopperanvilClientGameTest implements FabricClientGameTest {
 			expect(rename == null, "rename: " + rename);
 			context.waitTicks(5);
 			context.takeScreenshot("copper_anvil_menu");
+
+			// Wearing the anvil to chipped copper while the menu is open must not close the menu.
+			world.getServer().runOnServer(server -> server.overworld().setBlock(ANVIL_POS,
+				ModBlocks.CHIPPED_COPPER_ANVIL.defaultBlockState().setValue(AnvilBlock.FACING, Direction.EAST), 3));
+			context.waitTicks(5);
+			String stillOpen = world.getServer().computeOnServer(server -> {
+				ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+				if (!(player.containerMenu instanceof AnvilMenu menu)) return "menu closed: " + player.containerMenu;
+				if (!menu.stillValid(player)) return "menu not valid for chipped copper anvil";
+				return null;
+			});
+			expect(stillOpen == null, "chipped while open: " + stillOpen);
+			expect(context.computeOnClient(client -> client.gui.screen() instanceof AnvilScreen), "anvil screen closed after wear");
+			context.setScreen(() -> null);
+			context.waitTicks(5);
+
+			// A copper anvil falling ~30 blocks lands as a copper stage (fall wear), never a vanilla anvil.
+			world.getServer().runCommand("fill 6 101 1 6 135 1 air");
+			world.getServer().runCommand("setblock 6 131 1 copperanvil:copper_anvil");
+			context.waitTicks(100);
+			String fall = world.getServer().computeOnServer(server -> {
+				ServerLevel level = server.overworld();
+				BlockState landed = level.getBlockState(FALL_LANDING);
+				if (!(landed.getBlock() instanceof CopperAnvilBlock)) return "landed as " + landed;
+				for (int y = 101; y <= 135; y++) {
+					BlockState s = level.getBlockState(new BlockPos(6, y, 1));
+					if (s.is(Blocks.ANVIL) || s.is(Blocks.CHIPPED_ANVIL) || s.is(Blocks.DAMAGED_ANVIL)) return "vanilla anvil at y=" + y;
+				}
+				return null;
+			});
+			expect(fall == null, "falling copper anvil: " + fall);
+
+			// Every stage drops itself when mined with a pickaxe.
+			String drops = world.getServer().computeOnServer(server -> {
+				ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+				ServerLevel level = server.overworld();
+				for (WearPolicy.Stage stage : WearPolicy.Stage.values()) {
+					BlockState state = ModBlocks.forStage(stage).defaultBlockState();
+					List<ItemStack> list = Block.getDrops(state, level, LOOP_POS, null, player, new ItemStack(Items.IRON_PICKAXE));
+					if (list.size() != 1 || !list.getFirst().is(state.getBlock().asItem()) || list.getFirst().getCount() != 1) {
+						return stage.path() + " dropped " + list;
+					}
+				}
+				return null;
+			});
+			expect(drops == null, "drops: " + drops);
+
+			// Survival take-result loop: each rename costs 1 level and wears copper -> chipped -> damaged -> gone.
+			String loop = world.getServer().computeOnServer(server -> {
+				ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+				ServerLevel level = server.overworld();
+				level.setBlock(LOOP_POS, ModBlocks.COPPER_ANVIL.defaultBlockState(), 3);
+				player.giveExperienceLevels(1000);
+				AnvilMenu menu = new AnvilMenu(0, player.getInventory(), ContainerLevelAccess.create(level, LOOP_POS));
+				boolean sawChipped = false;
+				boolean sawDamaged = false;
+				for (int i = 0; i < 300; i++) {
+					BlockState state = level.getBlockState(LOOP_POS);
+					if (state.isAir()) {
+						return sawChipped && sawDamaged ? null : "broke without passing every stage after " + i + " uses";
+					}
+					if (!(state.getBlock() instanceof CopperAnvilBlock)) return "anvil became " + state;
+					sawChipped |= state.is(ModBlocks.CHIPPED_COPPER_ANVIL);
+					sawDamaged |= state.is(ModBlocks.DAMAGED_COPPER_ANVIL);
+					menu.getSlot(AnvilMenu.INPUT_SLOT).set(new ItemStack(Items.DIAMOND_SWORD));
+					menu.setItemName("Blade " + i);
+					Slot result = menu.getSlot(AnvilMenu.RESULT_SLOT);
+					if (!result.mayPickup(player)) return "cannot take result at use " + i + ", cost " + menu.getCost();
+					int levels = player.experienceLevel;
+					result.onTake(player, result.remove(1));
+					if (player.experienceLevel != levels - 1) return "use " + i + " cost " + (levels - player.experienceLevel) + " levels";
+				}
+				return "anvil never broke in 300 uses";
+			});
+			expect(loop == null, "take-result loop: " + loop);
 		}
 	}
 }

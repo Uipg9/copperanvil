@@ -21,4 +21,4 @@
   and the anvil tag; not exercised in the gametest.
 - Taking the result (XP charge + the 24% wear roll in-game), repair/combine and "Too Expensive" are
   vanilla code paths and not exercised in the gametest.
-- Not published; no GitHub repo.
+- Published on GitHub (github.com/Uipg9/copperanvil), shipped in the Copper Pack.

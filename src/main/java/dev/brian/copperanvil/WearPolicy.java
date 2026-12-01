@@ -9,11 +9,6 @@ public final class WearPolicy {
 	private WearPolicy() {
 	}
 
-	/** @param roll uniform random in [0, 1) */
-	public static boolean shouldDamage(float roll) {
-		return roll < DAMAGE_CHANCE;
-	}
-
 	public enum Stage {
 		INTACT("copper_anvil"),
 		CHIPPED("chipped_copper_anvil"),
