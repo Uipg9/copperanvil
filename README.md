@@ -6,7 +6,7 @@ A copper anvil that works exactly like the vanilla anvil (repair, combine, renam
 "Too Expensive" limit, falls and hurts like an anvil) but wears out **twice as fast**: each use has a
 24% chance (vanilla: 12%) to damage it. Copper Anvil -> Chipped -> Damaged -> breaks.
 
-Fabric mod for Minecraft 26.3 (Java 25, Mojang names). Requires Fabric API only.
+Fabric mod for Minecraft 26.4 (Java 25, Mojang names). Requires Fabric API only.
 
 ## Recipe
 

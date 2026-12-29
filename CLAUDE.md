@@ -3,7 +3,7 @@
 - Copper Anvil mod. Wear rule lives in WearPolicy (pure Java, unit-tested); mixins into
   AnvilMenu (0.12 chance constant) and AnvilBlock.damage apply it to CopperAnvilBlock only.
 - Copper anvils are in `#minecraft:anvil` (block + item): AnvilMenu.isValidBlock and falling damage need it.
-- Minecraft 26.3 Fabric mod. Java 25. Unobfuscated: use Mojang names, never add mappings/yarn.
+- Minecraft 26.4 Fabric mod. Java 25. Unobfuscated: use Mojang names, never add mappings/yarn.
 - TDD: write a failing JUnit test in `src/test` first, then implement. In-game checks go in
   `src/client/.../*ClientGameTest.java`.
 - Shell is Windows PowerShell: use `.\gradlew.bat`. Filter Gradle output to errors only.
